@@ -1,0 +1,35 @@
+name: CI - Biblioteca Digital
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  calidad:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Ejecutar ESLint
+        run: npm run lint
+
+      - name: Verificar TypeScript
+        run: npm run type-check
+
+      - name: Ejecutar pruebas
+        run: npm test
+
+      - name: Verificar compilación
+        run: npm run build
