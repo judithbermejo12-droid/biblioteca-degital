@@ -7,29 +7,38 @@ on:
     branches: [main]
 
 jobs:
-  calidad:
+  lint:
+    name: Lint
     runs-on: ubuntu-latest
-
     steps:
-      - name: Descargar código
-        uses: actions/checkout@v4
-
-      - name: Configurar Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: 20
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run type-check
 
-      - name: Instalar dependencias
-        run: npm ci
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    needs: lint
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm ci
+      - run: npm test
 
-      - name: Ejecutar ESLint
-        run: npm run lint
-
-      - name: Verificar TypeScript
-        run: npm run type-check
-
-      - name: Ejecutar pruebas
-        run: npm test
-
-      - name: Verificar compilación
-        run: npm run build
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm ci
+      - run: npm run build
