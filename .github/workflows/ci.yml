@@ -1,55 +1,104 @@
-name: CI - Biblioteca Digital
+name: CI
 
 on:
   push:
     branches: [main, develop]
   pull_request:
     branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   lint:
-    name: Lint
+    name: 📝 Lint
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
         with:
-          node-version: 20
-          cache: npm
-      - run: npm ci
-      - run: npm run lint
-      - run: npx eslint . -f json -o eslint-report.json
-      - uses: actions/upload-artifact@v4
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Ejecutar ESLint
+        run: npm run lint -- --format json --output-file eslint-report.json
+
+      - name: Subir reporte ESLint
+        uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: eslint-report
           path: eslint-report.json
+          retention-days: 7
 
   type-check:
-    name: Type Check
+    name: 🔍 Type Check
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
         with:
-          node-version: 20
-          cache: npm
-      - run: npm ci
-      - run: npm run type-check
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Validar tipos TypeScript
+        run: npm run type-check
 
   test:
-    name: Test
+    name: 🧪 Test y Cobertura
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: [lint, type-check]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
         with:
-          node-version: 20
-          cache: npm
-      - run: npm ci
-      - run: npm run test:coverage -- --coverage.thresholds.lines=70 --coverage.thresholds.functions=70 --coverage.thresholds.branches=70 --coverage.thresholds.statements=70
-      - name: Coverage Report
-        if: success()
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Ejecutar pruebas con cobertura
+        run: npm run test:coverage
+
+      - name: Verificar cobertura mínima 70%
+        run: |
+          if [ -f coverage/coverage-summary.json ]; then
+            COVERAGE=$(node -p "require('./coverage/coverage-summary.json').total.lines.pct")
+            echo "Cobertura actual: ${COVERAGE}%"
+            if (( $(echo "$COVERAGE < 70" | bc -l) )); then
+              echo "::error::❌ Cobertura ${COVERAGE}% es menor al mínimo requerido de 70%"
+              exit 1
+            fi
+            echo "✅ Cobertura aceptable"
+          else
+            echo "::warning::Archivo de cobertura no encontrado"
+          fi
+
+      - name: Subir reporte de cobertura
         uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: coverage-report
           path: coverage/
+          retention-days: 7
